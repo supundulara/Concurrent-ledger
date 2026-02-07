@@ -6,6 +6,11 @@ import com.Bank.repository.InMemoryAccountRepository;
 import com.Bank.service.AccountService;
 import com.Bank.util.AppConfig;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 //This is the entry point of the banking system
 public class Main {
 
@@ -24,21 +29,23 @@ public class Main {
         accountService.createAccount(acc1,1000);
         accountService.createAccount(acc2,1000);
 
-        //Thread A: 1-> 2
-        Thread t1 = new Thread(()-> accountService.transfer(acc1,acc2,100));
+        ExecutorService executor = Executors.newFixedThreadPool(4);
 
-        //Thread B: 2-> 1
-        Thread t2 = new Thread(()-> accountService.transfer(acc2,acc1,100));
+        for(int i=0;i<10;i++){
+            executor.submit(()->{
+                accountService.transfer(acc1,acc2,10);
+                double b1 = accountService.getaBalance(acc1);
+                double b2 = accountService.getaBalance(acc2);
+                System.out.println(b1+","+b2);
+            });
 
-        t1.start();
-        t2.start();
+        }
 
-        try{
-            t1.join();
-            t2.join();
-        }catch(Exception e){}
+        executor.shutdown();
 
-        System.out.println("Transfer completed");
+
+
+
 
 
     }
