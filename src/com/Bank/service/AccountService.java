@@ -3,10 +3,14 @@ package com.Bank.service;
 import com.Bank.model.Account;
 import com.Bank.repository.AccountRepository;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 //contains business login , coordinates between repo and domain object
 public class AccountService {
     private final AccountRepository accountRepository;
-    private int createCount = 0;
+
+    //Thread safe counter
+    private final AtomicInteger createCount = new AtomicInteger(0);
 
 
     //Dependancy injection via constructor
@@ -17,15 +21,11 @@ public class AccountService {
     //Create a new account
     public void createAccount(long accountId, double initialbalance){
 
-        if (accountRepository.existsById(accountId)){
-            throw new IllegalStateException("Account with id: " + accountId + " already exists");
+        Account account = new Account(accountId,initialbalance);
 
-        }
-        createCount++;
-        System.out.println("createAccount called " + createCount + " times");
-
-        Account account = new Account(accountId, initialbalance);
         accountRepository.save(account);
+        int count = createCount.incrementAndGet();
+        System.out.println("CreateAccount executed "+count+" times.");
     }
 
     //Fetches account balance

@@ -5,18 +5,24 @@ import com.Bank.model.Account;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
+/**
+ * Thread-safe in-memory account repository.
+ * Uses ConcurrentHashMap to ensure atomic operations.
+ */
 public class InMemoryAccountRepository implements  AccountRepository{
-    //Internal storage (not-thread safe) - for demonstration - will change later
-    private final Map<Long, Account> accountStore = new HashMap<>();
+    // hashmap is unsafe
+    private final ConcurrentMap<Long, Account> accountStore = new ConcurrentHashMap<>();
 
     @Override
     public void save(Account account) {
-        System.out.println(
-                "Saving account " + account.getAccountId() +
-                        " by thread " + Thread.currentThread().getName()
-        );
-        accountStore.put(account.getAccountId(), account);
+        Account existing = accountStore.putIfAbsent(account.getAccountId(), account);
+
+        if(existing != null){
+            throw  new IllegalStateException("Account already exists"+account.getAccountId());
+        }
     }
 
     @Override
