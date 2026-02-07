@@ -11,8 +11,12 @@ public class InMemoryAccountRepository implements  AccountRepository{
     private final Map<Long, Account> accountStore = new HashMap<>();
 
     @Override
-    public void save(Account account){
-        accountStore.put(account.getAccountId(),account);
+    public void save(Account account) {
+        System.out.println(
+                "Saving account " + account.getAccountId() +
+                        " by thread " + Thread.currentThread().getName()
+        );
+        accountStore.put(account.getAccountId(), account);
     }
 
     @Override

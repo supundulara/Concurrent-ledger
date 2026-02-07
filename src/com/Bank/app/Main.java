@@ -18,11 +18,35 @@ public class Main {
         // Create service layer
         AccountService accountService = new AccountService(repository);
 
-        //Create a test account
-        accountService.createAccount(1,1000);
 
-        //Read balance
-        double balance = accountService.getaBalance(1);
-        System.out.println("Balance of account: " + balance);
+        //Number of concurrent threads
+        int threadCount = 100;
+
+        //Each thread will try to withdraw 10
+        Runnable withdrawTask = () ->{
+            try{
+                accountService.createAccount(2L,100);
+            } catch (Exception e){}
+        };
+
+        Thread[] threads = new Thread[threadCount];
+
+        //Create threads
+        for (int i =0;i<threadCount;i++){
+            threads[i] = new Thread(withdrawTask);
+            threads[i].start();
+        }
+
+
+        //Wait all threads to finish
+        for (Thread thread: threads) {
+            try {
+                thread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+
     }
 }
