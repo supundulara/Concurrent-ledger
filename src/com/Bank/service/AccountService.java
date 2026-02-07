@@ -60,7 +60,7 @@ public class AccountService {
         firstLock.getLock().lock();
         try{
             //Artificial delay to ensure
-            Thread.sleep(5000);
+            Thread.sleep(100);
             secondLock.getLock().lock();
             try{
                 from.withdraw(amount);

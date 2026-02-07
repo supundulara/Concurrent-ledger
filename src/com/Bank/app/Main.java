@@ -6,15 +6,12 @@ import com.Bank.repository.InMemoryAccountRepository;
 import com.Bank.service.AccountService;
 import com.Bank.util.AppConfig;
 
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 //This is the entry point of the banking system
 public class Main {
 
-    public static void main(String[] args){
+    public static void main(String[] args) throws InterruptedException {
         System.out.println("===Concurrent Banking System===");
 
         // Create repository (in-memory DB)
@@ -31,17 +28,26 @@ public class Main {
 
         ExecutorService executor = Executors.newFixedThreadPool(4);
 
-        for(int i=0;i<10;i++){
-            executor.submit(()->{
-                accountService.transfer(acc1,acc2,10);
-                double b1 = accountService.getaBalance(acc1);
-                double b2 = accountService.getaBalance(acc2);
-                System.out.println(b1+","+b2);
-            });
+        Callable<Double> task = ()->{
+            accountService.transfer(acc1,acc2,10);
+            return accountService.getaBalance(acc1);
+        };
 
+        Future<Double> future = executor.submit(task);
+
+        try{
+            Double balance = future.get(); //block until done
+            System.out.println("Balance is " + balance);
+        }catch(Exception e){
+            e.printStackTrace();
         }
 
-        executor.shutdown();
+        if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+            executor.shutdownNow();
+        }
+
+        System.out.println("Simulation finished");
+
 
 
 
