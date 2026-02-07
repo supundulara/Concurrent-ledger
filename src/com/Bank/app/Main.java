@@ -18,34 +18,27 @@ public class Main {
         // Create service layer
         AccountService accountService = new AccountService(repository);
 
+        long acc1 = 1L;
+        long acc2 = 2L;
 
-        //Number of concurrent threads
-        int threadCount = 100;
+        accountService.createAccount(acc1,1000);
+        accountService.createAccount(acc2,1000);
 
-        //Each thread will try to withdraw 10
-        Runnable withdrawTask = () ->{
-            try{
-                accountService.createAccount(2L,100);
-            } catch (Exception e){}
-        };
+        //Thread A: 1-> 2
+        Thread t1 = new Thread(()-> accountService.transfer(acc1,acc2,100));
 
-        Thread[] threads = new Thread[threadCount];
+        //Thread B: 2-> 1
+        Thread t2 = new Thread(()-> accountService.transfer(acc2,acc1,100));
 
-        //Create threads
-        for (int i =0;i<threadCount;i++){
-            threads[i] = new Thread(withdrawTask);
-            threads[i].start();
-        }
+        t1.start();
+        t2.start();
 
+        try{
+            t1.join();
+            t2.join();
+        }catch(Exception e){}
 
-        //Wait all threads to finish
-        for (Thread thread: threads) {
-            try {
-                thread.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
+        System.out.println("Transfer completed");
 
 
     }

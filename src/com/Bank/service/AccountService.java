@@ -44,5 +44,35 @@ public class AccountService {
         account.withdraw(amount);
     }
 
+    //Transfer money from one to another
+    //This implementation is intentionally causing a deadlock
+    public void transfer(long fromAccountId, long toAccountId, double amount){
+        Account from = accountRepository.findById(fromAccountId)
+                .orElseThrow(()->new IllegalArgumentException("Account with id: " + fromAccountId + " not found"));
+
+        Account to = accountRepository.findById(toAccountId)
+                .orElseThrow(()->new IllegalArgumentException("Account with id: " + toAccountId + " not found"));
+
+        //Dangerous 0 no lock ordering
+        from.getLock().lock();
+        try{
+            //Artificial delay to increase deadlock chance
+            Thread.sleep(100);
+            to.getLock().lock();
+            try {
+                from.withdraw(amount);
+                to.withdraw(amount);
+            }finally {
+                to.getLock().unlock();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            from.getLock().unlock();
+        }
+    }
+
+
+
 
 }
