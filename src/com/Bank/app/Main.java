@@ -10,50 +10,162 @@ import com.Bank.util.TransferStatsWithAtomic;
 import com.Bank.util.TransferStatsWithLock;
 
 import java.util.concurrent.*;
-
-//This is the entry point of the banking system
+/**
+ * Entry point for the Concurrent Banking System.
+ *
+ * Demonstrates:
+ * - Producer–Consumer (BlockingQueue)
+ * - ExecutorService (workers)
+ * - ScheduledExecutorService (interest + audit)
+ * - Atomic counters
+ */
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
-        System.out.println("===Concurrent Banking System===");
+    public static void main(String[] args) throws Exception {
 
-        // Create repository (in-memory DB)
+        System.out.println("=== Concurrent Banking System ===");
+
+        /* -------------------------------
+           Setup core components
+         -------------------------------- */
+
         AccountRepository repository = new InMemoryAccountRepository();
-
-        // Create service layer
         AccountService accountService = new AccountService(repository);
 
         long acc1 = 1L;
         long acc2 = 2L;
 
-        accountService.createAccount(acc1,1000);
-        accountService.createAccount(acc2,1000);
+        accountService.createAccount(acc1, 1000);
+        accountService.createAccount(acc2, 1000);
+
+
+
+        // Metrics
+        TransferStatsWithAtomic transferStats = new TransferStatsWithAtomic();
+
+        /* -------------------------------
+           Producer–Consumer queue
+         -------------------------------- */
+
+        BlockingQueue<TransactionTask> queue =
+                new LinkedBlockingQueue<>(1); // small size to show backpressure
+
+        /* -------------------------------
+           Producer (ATM)
+         -------------------------------- */
+
+        Runnable atmProducer = () -> {
+            try {
+                for (int i = 0; i < 20; i++) {
+                    System.out.println("ATM trying to produce transfer");
+                    queue.put(TransactionTask.transfer(acc1, acc2, 10));
+                    System.out.println("ATM produced transfer");
+                    Thread.sleep(100); // simulate user delay
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        /* -------------------------------
+           Consumer (Bank worker)
+         -------------------------------- */
+
+        Runnable bankConsumer = () -> {
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    TransactionTask task = queue.take();
+
+                    switch (task.getType()) {
+                        case TRANSFER -> {
+                            accountService.transfer(
+                                    task.getFromAccount(),
+                                    task.getToAccount(),
+                                    task.getAmount()
+                            );
+                            transferStats.increment();
+                            System.out.println("Proceed transfer");
+                        }
+                        case BALANCE_CHECK -> {
+                            double bal = accountService.getaBalance(
+                                    task.getFromAccount()
+                            );
+                            System.out.println("Balance = " + bal);
+                        }
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        /* -------------------------------
+           Executor for producers + consumers
+         -------------------------------- */
 
         ExecutorService executor = Executors.newFixedThreadPool(4);
 
-        //TransferStatsWithAtomic stats = new TransferStatsWithAtomic();
-        TransferStatsWithLock stats = new TransferStatsWithLock();
+        // 2 ATM producers
+        executor.submit(atmProducer);
+        executor.submit(atmProducer);
 
-        long start = System.currentTimeMillis();
-        for(int i=0; i< 1000000;i++){
-            executor.submit(stats::increment);
-        }
+        // 2 bank workers
+        executor.submit(bankConsumer);
+        executor.submit(bankConsumer);
 
-        executor.shutdown();
-        executor.awaitTermination(10, TimeUnit.SECONDS);
+        /* -------------------------------
+           Scheduled background jobs
+         -------------------------------- */
 
-        long end = System.currentTimeMillis();
+        ScheduledExecutorService scheduler =
+                Executors.newScheduledThreadPool(2);
 
-        System.out.println("Count = "+ stats.get());
-        System.out.println("Total time: " + (end-start));
+        // Interest calculation (fixed rate)
+        Runnable interestJob = () -> {
+            try {
+                double b1 = accountService.getaBalance(acc1);
+                double b2 = accountService.getaBalance(acc2);
+                System.out.println("[InterestJob] Acc1 interest: " + (b1 * 0.01));
+                System.out.println("[InterestJob] Acc2 interest: " + (b2 * 0.01));
+            } catch (Exception e) {
+                System.err.println("[InterestJob] Error: " + e.getMessage());
+            }
+        };
+
+        // Audit job (fixed delay)
+        Runnable auditJob = () ->
+                System.out.println("[AuditJob] Total transfers: "
+                        + transferStats.get());
+
+        scheduler.scheduleAtFixedRate(
+                interestJob, 2, 5, TimeUnit.SECONDS);
+
+        scheduler.scheduleWithFixedDelay(
+                auditJob, 3, 5, TimeUnit.SECONDS);
+
+        /* -------------------------------
+           Let system run
+         -------------------------------- */
+
+        Thread.sleep(20_000);
 
         System.out.println("Simulation finished");
 
+        /* -------------------------------
+           Graceful shutdown
+         -------------------------------- */
 
+        executor.shutdownNow();
+        scheduler.shutdown();
 
+        executor.awaitTermination(5, TimeUnit.SECONDS);
+        scheduler.awaitTermination(5, TimeUnit.SECONDS);
 
+        System.out.println("Final balance acc1 = "
+                + accountService.getaBalance(acc1));
+        System.out.println("Final balance acc2 = "
+                + accountService.getaBalance(acc2));
 
-
-
+        System.out.println("=== System shutdown complete ===");
     }
 }
