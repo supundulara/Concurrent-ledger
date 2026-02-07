@@ -38,6 +38,10 @@ public class Main {
         accountService.createAccount(acc1, 1000);
         accountService.createAccount(acc2, 1000);
 
+        double initialTotal =
+                accountService.getaBalance(acc1)
+                        + accountService.getaBalance(acc2);
+
 
 
         // Metrics
@@ -56,10 +60,10 @@ public class Main {
 
         Runnable atmProducer = () -> {
             try {
-                for (int i = 0; i < 20; i++) {
-                    System.out.println("ATM trying to produce transfer");
+                for (int i = 0; i < 1000; i++) {
+                    //System.out.println("ATM trying to produce transfer");
                     queue.put(TransactionTask.transfer(acc1, acc2, 10));
-                    System.out.println("ATM produced transfer");
+                    //System.out.println("ATM produced transfer");
                     Thread.sleep(100); // simulate user delay
                 }
             } catch (InterruptedException e) {
@@ -84,18 +88,42 @@ public class Main {
                                     task.getAmount()
                             );
                             transferStats.increment();
-                            System.out.println("Proceed transfer");
+                            //System.out.println("Proceed transfer");
                         }
                         case BALANCE_CHECK -> {
                             double bal = accountService.getaBalance(
                                     task.getFromAccount()
                             );
-                            System.out.println("Balance = " + bal);
+                            //System.out.println("Balance = " + bal);
                         }
                     }
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            }
+        };
+
+        Runnable invariantChecker = () -> {
+            try {
+                double b1 = accountService.getaBalance(acc1);
+                double b2 = accountService.getaBalance(acc2);
+
+                if (b1 < 0 || b2 < 0) {
+                    throw new IllegalStateException(
+                            "Invariant violated: negative balance");
+                }
+
+                if (Math.abs((b1 + b2) - initialTotal) > 0.0001) {
+                    throw new IllegalStateException(
+                            "Invariant violated: total money mismatch");
+                }
+
+                System.out.println("[Invariant OK] Total = " + (b1 + b2));
+
+            } catch (Exception e) {
+                System.err.println("[INVARIANT FAILURE] " + e.getMessage());
+                e.printStackTrace();
+                System.exit(1); // fail fast
             }
         };
 
@@ -142,6 +170,13 @@ public class Main {
 
         scheduler.scheduleWithFixedDelay(
                 auditJob, 3, 5, TimeUnit.SECONDS);
+
+        scheduler.scheduleAtFixedRate(
+                invariantChecker,
+                1,      // initial delay
+                1,      // check every second
+                TimeUnit.SECONDS
+        );
 
         /* -------------------------------
            Let system run

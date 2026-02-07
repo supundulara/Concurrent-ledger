@@ -57,10 +57,12 @@ public class AccountService {
         Account firstLock = from.getAccountId()<to.getAccountId()?from:to;
         Account secondLock = from.getAccountId()<to.getAccountId()?to:from;
 
+
+
         firstLock.getLock().lock();
         try{
             //Artificial delay to ensure
-            Thread.sleep(100);
+            Thread.sleep(500);
             secondLock.getLock().lock();
             try{
                 from.withdraw(amount);
